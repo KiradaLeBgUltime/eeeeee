@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>PDF Viewer with Vue + PDF.js - Django Integration</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #f4f4f4;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 900px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .section-card {
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      overflow: hidden;
+    }
+    .section-header {
+      background: #f8f9fa;
+      padding: 15px 20px;
+      border-bottom: 2px solid #e9ecef;
+      font-weight: bold;
+      color: #333;
+      font-size: 16px;
+    }
+    .section-content {
+      padding: 20px;
+    }
+    /* PDF Viewer */
+    .pdf-box {
+      background-color: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      text-align: center;
+    }
+    .pdf-loading {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 400px;
+      color: #666;
+      font-size: 18px;
+    }
+    canvas {
+      width: 100%;
+      max-width: 600px;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid #ddd;
+    }
+    /* Page & Audio Controls */
+    .controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .control-label {
+      font-weight: bold;
+      color: #333;
+      min-width: 50px;
+    }
+    .number-grid {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .number-btn {
+      width: 35px;
+      height: 35px;
+      border: 2px solid #ddd;
+      background: white;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .number-btn:hover {
+      border-color: #007bff;
+      background: #f8f9ff;
+    }
+    .number-btn.active {
+      background: #007bff;
+      color: white;
+      border-color: #007bff;
+    }
+    .number-btn.current-page {
+      background: #dc3545;
+      color: white;
+      border-color: #dc3545;
+    }
+    .number-btn.audio-available {
+      border-color: #28a745;
+      color: #28a745;
+    }
+    .number-btn.audio-available:hover {
+      background: #f8fff9;
+    }
+    .number-btn.audio-available.active {
+      background: #28a745;
+      color: white;
+      border-color: #28a745;
+    }
+    .nav-buttons {
+      display: flex;
+      gap: 10px;
+    }
+    .nav-btn {
+      padding: 8px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #28a745;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .nav-btn:hover {
+      background: #218838;
+    }
+    .nav-btn:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    /* Audio Player */
+    .audio-info {
+      color: #666;
+      font-size: 14px;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+    .audio-player {
+      width: 100%;
+      border-radius: 8px;
+    }
+    .no-audio {
+      color: #999;
+      font-style: italic;
+      text-align: center;
+      padding: 30px;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+    /* Answer Selection */
+    .answers-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+      justify-content: center;
+    }
+    .answer-btn {
+      width: 40px;
+      height: 40px;
+      border: 2px solid #ddd;
+      background: white;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 16px;
+    }
+    .answer-btn:hover {
+      border-color: #28a745;
+      background: #f8fff9;
+    }
+    .answer-btn.selected {
+      background: #28a745;
+      color: white;
+      border-color: #28a745;
+      transform: scale(1.1);
+    }
+    .answer-input-section {
+      text-align: center;
+      margin: 20px 0;
+    }
+    .answer-input {
+      width: 300px;
+      padding: 12px 15px;
+      font-size: 16px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      text-align: center;
+    }
+    .answer-input:focus {
+      border-color: #28a745;
+      box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.2);
+    }
+    .no-answer-selected {
+      color: #999;
+      font-style: italic;
+      text-align: center;
+      padding: 30px;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+    /* Action Buttons */
+    .action-buttons {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-top: 20px;
+    }
+    .action-btn {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .btn-clear {
+      background: #6c757d;
+      color: white;
+    }
+    .btn-clear:hover {
+      background: #5a6268;
+    }
+    .btn-skip {
+      background: #ffc107;
+      color: #212529;
+    }
+    .btn-skip:hover {
+      background: #e0a800;
+    }
+    .btn-check {
+      background: #dc3545;
+      color: white;
+    }
+    .btn-check:hover {
+      background: #c82333;
+    }
+    .btn-check:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
+    }
+    .answer-feedback {
+      margin-top: 15px;
+      padding: 15px;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .answer-feedback.correct {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .answer-feedback.incorrect {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .answer-feedback.neutral {
+      background: #e2e3e5;
+      color: #383d41;
+      border: 1px solid #d6d8db;
+    }
+    .error-message {
+      color: #dc3545;
+      text-align: center;
+      padding: 20px;
+      background: #f8d7da;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    .loading-message {
+      color: #666;
+      text-align: center;
+      padding: 20px;
+      background: #e2e3e5;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+    @media (max-width: 768px) {
+      .controls-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .control-group {
+        justify-content: space-between;
+      }
+      .number-grid, .answers-grid {
+        justify-content: center;
+      }
+      .answer-input {
+        width: 100%;
+        max-width: 300px;
+      }
+      .action-buttons {
+        flex-direction: column;
+        align-items: center;
+      }
+      .action-btn {
+        width: 200px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="container">
+    <!-- Error Message -->
+    <div v-if="errorMessage" class="error-message">
+      {{ errorMessage }}
+      <div style="margin-top: 10px;">
+        <button @click="goBackToDashboard" class="nav-btn">
+          ← Back to Dashboard
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading Message -->
+    <div v-if="loading && !errorMessage" class="loading-message">
+      Loading book data...
+    </div>
+
+    <!-- Book Info -->
+    <div v-if="bookData && !loading" class="section-card">
+      <div class="section-header">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span>{{ bookData.title }} - {{ bookData.grade }}</span>
+          <button @click="goBackToDashboard" class="nav-btn" style="font-size: 14px; padding: 6px 12px;">
+            ← Dashboard
+          </button>
+        </div>
+      </div>
+      <div class="section-content" v-if="bookData.description">
+        {{ bookData.description }}
+      </div>
+    </div>
+
+    <!-- PDF Viewer -->
+    <div v-if="bookData && !loading" class="pdf-box">
+      <div v-if="pdfLoading" class="pdf-loading">
+        Loading PDF page {{ currentPage }}...
+      </div>
+      <canvas v-show="!pdfLoading" ref="pdfCanvas"></canvas>
+    </div>
+
+    <!-- Page Controls -->
+    <div v-if="bookData && !loading" class="section-card">
+      <div class="section-content">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="control-label">Page:</span>
+            <div class="number-grid">
+              <button 
+                v-for="pageNum in bookData.page_count" 
+                :key="'page-' + pageNum"
+                class="number-btn"
+                :class="{ 'current-page': currentPage === pageNum }"
+                @click="goToPage(pageNum)"
+              >
+                {{ pageNum }}
+              </button>
+            </div>
+          </div>
+          <div class="nav-buttons">
+            <button class="nav-btn" @click="prevPage" :disabled="currentPage <= 1">
+              ← Prev
+            </button>
+            <button class="nav-btn" @click="nextPage" :disabled="currentPage >= bookData.page_count">
+              Next →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audio Player -->
+    <div v-if="bookData && !loading && currentPageAudios.length > 0" class="section-card">
+      <div class="section-content">
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="control-label">Audio:</span>
+            <div class="number-grid">
+              <button 
+                v-for="(audio, index) in currentPageAudios" 
+                :key="'audio-' + audio.id"
+                class="number-btn audio-available"
+                :class="{ active: selectedAudio && selectedAudio.id === audio.id }"
+                @click="selectAudio(audio)"
+              >
+                {{ index + 1 }}
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="audio-info" v-if="selectedAudio">
+          Playing: {{ selectedAudio.audio_file.split('/').pop() }}
+        </div>
+        <div v-else class="no-audio">
+          Select an audio number above to play
+        </div>
+        <audio 
+          v-if="selectedAudio" 
+          class="audio-player" 
+          :src="getAudioUrl(selectedAudio.audio_file)" 
+          controls 
+          :key="audioKey"
+        ></audio>
+      </div>
+    </div>
+
+    <!-- Answer Selection -->
+    <div v-if="bookData && !loading && hasAnswers" class="section-card">
+      <div class="section-content">
+        <div class="control-group" style="justify-content: center; margin-bottom: 20px;">
+          <span class="control-label">Answers:</span>
+          <div class="answers-grid">
+            <button 
+              v-for="answerNum in availableAnswers" 
+              :key="'answer-' + answerNum"
+              class="answer-btn"
+              :class="{ selected: selectedAnswer === answerNum }"
+              @click="selectAnswer(answerNum)"
+            >
+              {{ answerNum }}
+            </button>
+          </div>
+        </div>
+        <!-- Single Answer Input -->
+        <div class="answer-input-section">
+          <div v-if="selectedAnswer">
+            <input 
+              class="answer-input" 
+              type="text" 
+              :placeholder="'Answer ' + selectedAnswer"
+              v-model="answerText"
+              @keyup.enter="checkAnswer"
+              @input="answerFeedback = null"
+            >
+          </div>
+          <div v-else class="no-answer-selected">
+            Select an answer number above to enter your response
+          </div>
+        </div>
+
+        <!-- Answer Feedback -->
+        <div v-if="answerFeedback" class="answer-feedback" :class="answerFeedback.type">
+          {{ answerFeedback.message }}
+        </div>
+        <!-- Action Buttons -->
+        <div class="action-buttons">
+          <button class="action-btn btn-clear" @click="clearAll">
+            Clear All
+          </button>
+          <button class="action-btn btn-skip" @click="skipPage">
+            Skip Page
+          </button>
+          <button 
+            class="action-btn btn-check" 
+            @click="checkAnswer"
+            :disabled="!selectedAnswer || !answerText.trim()"
+          >
+            Check Answer
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
+
+    // Set up PDF.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Authentication Service (same as dashboard)
+    const AuthService = {
+      baseURL: 'http://127.0.0.1:8000/api/auth',
+      
+      getToken() {
+        return localStorage.getItem('authToken');
+      },
+      
+      setToken(token) {
+        localStorage.setItem('authToken', token);
+      },
+      
+      removeToken() {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('user');
+      },
+      
+      getUser() {
+        const userStr = localStorage.getItem('user');
+        return userStr ? JSON.parse(userStr) : null;
+      },
+      
+      setUser(user) {
+        localStorage.setItem('user', JSON.stringify(user));
+      },
+      
+      isAuthenticated() {
+        return !!this.getToken();
+      }
+    };
+
+    // Utility function to get URL parameters
+    const getUrlParameter = (name) => {
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get(name);
+    };
+
+    createApp({
+      setup() {
+        const pdfCanvas = ref(null);
+        const pdfLoading = ref(false);
+        const audioKey = ref(0);
+        const loading = ref(true);
+        const errorMessage = ref('');
+        
+        // Book data
+        const bookData = ref(null);
+        const bookId = ref(getUrlParameter('bookId')); // Get from URL params
+        const user = ref(null);
+        const answersData = ref(null); // Store answers from CSV
+        const answersLoading = ref(false);
+        
+        // Current state
+        const currentPage = ref(1);
+        const selectedAudio = ref(null);
+        const selectedAnswer = ref(null);
+        const answerText = ref('');
+        const answerFeedback = ref(null); // { type: 'correct'|'incorrect'|'neutral', message: '' }
+        
+        // Page data storage
+        const pageDataStore = ref({});
+        
+        // Computed properties
+        const currentPageAudios = computed(() => {
+          if (!bookData.value || !bookData.value.audios) return [];
+          return bookData.value.audios.filter(audio => audio.page_number === currentPage.value);
+        });
+        
+        const hasAnswers = computed(() => {
+          return bookData.value && bookData.value.answers_file && answersData.value;
+        });
+        
+        const availableAnswers = computed(() => {
+          if (!answersData.value) return [];
+          // Return sorted question numbers from the answers data
+          return Object.keys(answersData.value)
+            .map(key => parseInt(key))
+            .sort((a, b) => a - b);
+        });
+
+        // Authentication check
+        const checkAuth = async () => {
+          if (!AuthService.isAuthenticated()) {
+            errorMessage.value = 'Please log in to access this content.';
+            setTimeout(() => {
+              window.location.href = 'index.html'; // Redirect to login page
+            }, 2000);
+            loading.value = false;
+            return false;
+          }
+          
+          user.value = AuthService.getUser();
+          return true;
+        };
+
+        const fetchAnswersData = async () => {
+          try {
+            answersLoading.value = true;
+            
+            const token = AuthService.getToken();
+            const headers = {
+              'Content-Type': 'application/json',
+              'Authorization': `Token ${token}`
+            };
+            
+            const response = await fetch(`http://127.0.0.1:8000/api/book/${bookId.value}/answers/`, {
+              method: 'GET',
+              headers: headers
+            });
+            
+            if (response.ok) {
+              const data = await response.json();
+              answersData.value = data;
+            } else {
+              console.error('Failed to fetch answers:', response.status);
+              // Don't show error to user, just don't show answers section
+              answersData.value = null;
+            }
+          } catch (error) {
+            console.error('Error fetching answers:', error);
+            answersData.value = null;
+          } finally {
+            answersLoading.value = false;
+          }
+        };
+
+        // API functions
+        const fetchBookData = async () => {
+          try {
+            loading.value = true;
+            errorMessage.value = '';
+            
+            // Check if bookId exists
+            if (!bookId.value) {
+              errorMessage.value = 'No book ID provided in URL parameters.';
+              loading.value = false;
+              return;
+            }
+            
+            // Check authentication
+            if (!(await checkAuth())) {
+              return;
+            }
+            
+            const token = AuthService.getToken();
+            const headers = {
+              'Content-Type': 'application/json',
+              'Authorization': `Token ${token}`
+            };
+            
+            const response = await fetch(`http://127.0.0.1:8000/api/book/${bookId.value}/`, {
+              method: 'GET',
+              headers: headers
+            });
+            
+            if (!response.ok) {
+              if (response.status === 401) {
+                errorMessage.value = 'Session expired. Please log in again.';
+                AuthService.removeToken();
+                setTimeout(() => {
+                  window.location.href = 'index.html';
+                }, 2000);
+                return;
+              } else if (response.status === 404) {
+                errorMessage.value = 'Book not found.';
+              } else {
+                errorMessage.value = 'Failed to load book data.';
+              }
+              loading.value = false;
+              return;
+            }
+            
+            const data = await response.json();
+            bookData.value = data;
+            
+            // Fetch answers if the book has an answers file
+            if (data.answers_file) {
+              await fetchAnswersData();
+            }
+            
+            loading.value = false;
+          } catch (error) {
+            console.error('Error fetching book data:', error);
+            errorMessage.value = 'Failed to load book data. Please check your connection and try again.';
+            loading.value = false;
+          }
+        };
+
+        const loadPDF = async (pageNumber) => {
+          if (!bookData.value) return;
+          
+          pdfLoading.value = true;
+          
+          try {
+            // Construct the PDF URL based on your Django media setup
+            const baseUrl = bookData.value.pdf_file.replace(/\/[^\/]*\.pdf$/, '');
+            // Make sure we have the full URL
+            let pdfUrl;
+            if (baseUrl.startsWith('http')) {
+              pdfUrl = `${baseUrl}/page_${pageNumber}.pdf`;
+            } else {
+              const cleanPath = baseUrl.startsWith('/') ? baseUrl.substring(1) : baseUrl;
+              pdfUrl = `http://127.0.0.1:8000/${cleanPath}/page_${pageNumber}.pdf`;
+            }
+            
+            const canvas = pdfCanvas.value;
+            if (!canvas) {
+              pdfLoading.value = false;
+              return;
+            }
+            
+            const ctx = canvas.getContext('2d');
+            
+            const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
+            const page = await pdf.getPage(1);
+            
+            const scale = 1.5;
+            const viewport = page.getViewport({ scale });
+            
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            
+            await page.render({
+              canvasContext: ctx,
+              viewport
+            }).promise;
+            
+            pdfLoading.value = false;
+          } catch (error) {
+            console.error('PDF loading error:', error);
+            pdfLoading.value = false;
+            
+            // Show error message on canvas
+            const canvas = pdfCanvas.value;
+            if (canvas) {
+              const ctx = canvas.getContext('2d');
+              canvas.width = 600;
+              canvas.height = 400;
+              ctx.fillStyle = '#f0f0f0';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.fillStyle = '#666';
+              ctx.font = '16px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('PDF page not found', canvas.width / 2, canvas.height / 2);
+            }
+          }
+        };
+
+        const getAudioUrl = (audioFilePath) => {
+          // Return the full URL for the audio file
+          if (audioFilePath.startsWith('http')) {
+            return audioFilePath;
+          }
+          // Remove leading slash if present and construct full URL
+          const cleanPath = audioFilePath.startsWith('/') ? audioFilePath.substring(1) : audioFilePath;
+          return `http://127.0.0.1:8000/${cleanPath}`;
+        };
+
+        // Navigation functions
+        const goBackToDashboard = () => {
+          window.location.href = 'index.html';
+        };
+
+        // Page navigation
+        const goToPage = (pageNum) => {
+          savePageData(currentPage.value);
+          currentPage.value = pageNum;
+        };
+
+        const nextPage = () => {
+          if (currentPage.value < bookData.value.page_count) {
+            savePageData(currentPage.value);
+            currentPage.value++;
+          }
+        };
+
+        const prevPage = () => {
+          if (currentPage.value > 1) {
+            savePageData(currentPage.value);
+            currentPage.value--;
+          }
+        };
+
+        // Audio selection
+        const selectAudio = (audio) => {
+          selectedAudio.value = audio;
+          audioKey.value++;
+        };
+
+        // Answer selection
+        const selectAnswer = (answerNum) => {
+          if (selectedAnswer.value === answerNum) {
+            selectedAnswer.value = null;
+            answerText.value = '';
+          } else {
+            selectedAnswer.value = answerNum;
+            answerText.value = '';
+          }
+          // Clear previous feedback when selecting new answer
+          answerFeedback.value = null;
+        };
+
+        // Page data management
+        const savePageData = (pageNum) => {
+          pageDataStore.value[pageNum] = {
+            selectedAudio: selectedAudio.value,
+            selectedAnswer: selectedAnswer.value,
+            answerText: answerText.value
+          };
+        };
+
+        const loadPageData = (pageNum) => {
+          const data = pageDataStore.value[pageNum];
+          if (data) {
+            selectedAudio.value = data.selectedAudio;
+            selectedAnswer.value = data.selectedAnswer;
+            answerText.value = data.answerText || '';
+          } else {
+            selectedAudio.value = null;
+            selectedAnswer.value = null;
+            answerText.value = '';
+          }
+          // Always clear feedback when changing pages
+          answerFeedback.value = null;
+          audioKey.value++;
+        };
+
+        // Actions
+        const clearAll = () => {
+          selectedAnswer.value = null;
+          answerText.value = '';
+          selectedAudio.value = null;
+          answerFeedback.value = null;
+          audioKey.value++;
+        };
+
+        const skipPage = () => {
+          alert(`Skipped page ${currentPage.value}!`);
+          nextPage();
+        };
+
+        const checkAnswer = () => {
+          if (!selectedAnswer.value || !answerText.value.trim()) {
+            answerFeedback.value = {
+              type: 'neutral',
+              message: 'Please select an answer number and enter your response.'
+            };
+            return;
+          }
+          
+          // Get the correct answer from the answers data
+          const correctAnswerData = answersData.value[selectedAnswer.value];
+          if (!correctAnswerData) {
+            answerFeedback.value = {
+              type: 'neutral',
+              message: 'Answer data not found for this question.'
+            };
+            return;
+          }
+          
+          const userAnswer = answerText.value.trim().toLowerCase();
+          const correctAnswer = correctAnswerData.answer.trim().toLowerCase();
+          
+          // Check if the answer is correct
+          const isCorrect = userAnswer === correctAnswer;
+          
+          if (isCorrect) {
+            answerFeedback.value = {
+              type: 'correct',
+              message: `Correct! The answer is "${correctAnswerData.answer}"`
+            };
+            
+            // Auto-progress after a short delay
+            setTimeout(() => {
+              const currentAnswerIndex = availableAnswers.value.indexOf(selectedAnswer.value);
+              if (currentAnswerIndex < availableAnswers.value.length - 1) {
+                // Select next answer
+                selectAnswer(availableAnswers.value[currentAnswerIndex + 1]);
+              } else {
+                // Clear all and suggest next page
+                if (currentPage.value < bookData.value.page_count) {
+                  answerFeedback.value = {
+                    type: 'neutral',
+                    message: 'All answers completed for this page! You can move to the next page.'
+                  };
+                  clearAll();
+                }
+              }
+            }, 2000);
+            
+          } else {
+            answerFeedback.value = {
+              type: 'incorrect',
+              message: `Incorrect. Your answer: "${answerText.value}" | Correct answer: "${correctAnswerData.answer}"`
+            };
+          }
+        };
+
+        // Watchers
+        watch(currentPage, (newPage) => {
+          loadPDF(newPage);
+          loadPageData(newPage);
+        });
+
+        watch(bookData, (newBookData) => {
+          if (newBookData) {
+            loadPDF(currentPage.value);
+            loadPageData(currentPage.value);
+          }
+        });
+
+        // Lifecycle
+        onMounted(() => {
+          fetchBookData();
+        });
+
+        onBeforeUnmount(() => {
+          savePageData(currentPage.value);
+        });
+
+        return {
+          // Refs
+          pdfCanvas,
+          pdfLoading,
+          audioKey,
+          loading,
+          errorMessage,
+          bookData,
+          bookId,
+          currentPage,
+          selectedAudio,
+          selectedAnswer,
+          answerText,
+          answerFeedback,
+          pageDataStore,
+          answersData,
+          answersLoading,
+          
+          // Computed
+          currentPageAudios,
+          hasAnswers,
+          availableAnswers,
+          
+          // Methods
+          fetchBookData,
+          fetchAnswersData,
+          loadPDF,
+          getAudioUrl,
+          goToPage,
+          nextPage,
+          prevPage,
+          selectAudio,
+          selectAnswer,
+          savePageData,
+          loadPageData,
+          clearAll,
+          skipPage,
+          checkAnswer,
+          goBackToDashboard
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

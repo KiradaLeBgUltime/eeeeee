@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Library Dashboard</title>
+  
+  <!-- Vue.js 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  
+  <style>
+    /* Global styles */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      line-height: 1.6;
+    }
+
+    #app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Authentication Page Styles */
+    .auth-page {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .auth-container {
+      width: 100%;
+      max-width: 450px;
+    }
+
+    .auth-card {
+      background: white;
+      border-radius: 12px;
+      padding: 40px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .auth-header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .auth-header h2 {
+      margin: 0 0 10px 0;
+      color: #333;
+      font-size: 1.8rem;
+    }
+
+    .auth-header p {
+      color: #666;
+      margin: 0;
+    }
+
+    .auth-form {
+      margin-bottom: 20px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+      color: #333;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px;
+      border: 2px solid #e1e5e9;
+      border-radius: 6px;
+      font-size: 16px;
+      transition: border-color 0.2s ease;
+      box-sizing: border-box;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .form-group input:disabled {
+      background-color: #f5f5f5;
+      cursor: not-allowed;
+    }
+
+    .auth-btn {
+      width: 100%;
+      padding: 12px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+
+    .auth-btn:hover:not(:disabled) {
+      background: #5a67d8;
+    }
+
+    .auth-btn:disabled {
+      background: #a0aec0;
+      cursor: not-allowed;
+    }
+
+    .error-message {
+      background: #fed7d7;
+      color: #c53030;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+
+    .auth-footer {
+      text-align: center;
+      color: #666;
+    }
+
+    /* Navigation Styles */
+    .navbar {
+      background: white;
+      border-bottom: 1px solid #e1e5e9;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    }
+
+    .nav-content {
+      width: 100%;
+      padding: 20px 80px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .nav-brand h3 {
+      color: #333;
+      margin: 0;
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-user {
+      color: #666;
+      font-weight: 500;
+    }
+
+    .logout-btn {
+      background: #e53e3e;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background-color 0.2s ease;
+    }
+
+    .logout-btn:hover {
+      background: #c53030;
+    }
+
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .loading-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 60vh;
+      color: #666;
+    }
+
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #f3f3f3;
+      border-top: 4px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* Dashboard Styles */
+    .dashboard-container {
+      width: 100%;
+      padding: 60px 80px;
+      min-height: calc(100vh - 80px);
+    }
+
+    .dashboard-header {
+      text-align: center;
+      margin-bottom: 80px;
+      padding: 0 20px;
+    }
+
+    .dashboard-header h1 {
+      color: #1a202c;
+      font-size: 4rem;
+      margin-bottom: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .dashboard-header p {
+      color: #718096;
+      font-size: 1.4rem;
+      margin: 0;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Search and Filter Section */
+    .search-filter-section {
+      background: white;
+      border-radius: 20px;
+      padding: 50px 60px;
+      margin-bottom: 60px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+
+    .search-filter-header {
+      margin-bottom: 40px;
+      text-align: center;
+    }
+
+    .search-filter-header h2 {
+      color: #2d3748;
+      font-size: 2.2rem;
+      margin: 0 0 15px 0;
+      font-weight: 600;
+    }
+
+    .search-filter-controls {
+      display: grid;
+      grid-template-columns: 3fr 1.5fr auto;
+      gap: 40px;
+      align-items: end;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    .search-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .search-group label, .filter-group label {
+      margin-bottom: 12px;
+      font-weight: 600;
+      color: #4a5568;
+      font-size: 1.1rem;
+    }
+
+    .search-input, .filter-select {
+      padding: 18px 24px;
+      border: 2px solid #e2e8f0;
+      border-radius: 12px;
+      font-size: 18px;
+      transition: all 0.3s ease;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .filter-select {
+      background: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .search-input:focus, .filter-select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.15);
+      transform: translateY(-2px);
+    }
+
+    .clear-filters-btn {
+      background: #f7fafc;
+      color: #4a5568;
+      border: 2px solid #e2e8f0;
+      padding: 18px 30px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 16px;
+      transition: all 0.3s ease;
+      height: fit-content;
+    }
+
+    .clear-filters-btn:hover {
+      background: #edf2f7;
+      border-color: #cbd5e0;
+      transform: translateY(-2px);
+    }
+
+    /* Results Section */
+    .results-section {
+      margin-bottom: 60px;
+    }
+
+    .results-header {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-bottom: 50px;
+    }
+
+    .results-count {
+      color: #4a5568;
+      font-size: 1.3rem;
+      text-align: center;
+    }
+
+    .results-count strong {
+      color: #2d3748;
+    }
+
+    /* Books Grid */
+    .books-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 50px;
+      padding: 0 20px;
+    }
+
+    .book-card {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 40px;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      position: relative;
+      overflow: hidden;
+      min-height: 320px;
+    }
+
+    .book-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      transform: scaleX(0);
+      transition: transform 0.3s ease;
+    }
+
+    .book-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.12);
+      border-color: #667eea;
+    }
+
+    .book-card:hover::before {
+      transform: scaleX(1);
+    }
+
+    .book-info h4 {
+      margin: 0 0 15px 0;
+      color: #2d3748;
+      font-size: 1.3rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .book-grade {
+      display: inline-block;
+      background: #e6fffa;
+      color: #234e52;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 15px;
+    }
+
+    .book-description {
+      color: #718096;
+      margin: 15px 0 20px 0;
+      line-height: 1.6;
+      font-size: 0.95rem;
+    }
+
+    .book-meta {
+      display: flex;
+      gap: 20px;
+      margin: 20px 0;
+      font-size: 0.9rem;
+      color: #a0aec0;
+    }
+
+    .book-meta span {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .book-actions {
+      margin-top: 30px;
+    }
+
+    .open-btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      padding: 16px 32px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 1rem;
+      transition: all 0.3s ease;
+      width: 100%;
+    }
+
+    .open-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+    }
+
+    /* Loading and Error States */
+    .loading, .error {
+      text-align: center;
+      padding: 60px 20px;
+      color: #718096;
+    }
+
+    .error {
+      color: #e53e3e;
+    }
+
+    .retry-btn {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 15px;
+      font-weight: 500;
+    }
+
+    .retry-btn:hover {
+      background: #5a67d8;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 80px 20px;
+      color: #718096;
+    }
+
+    .empty-state h3 {
+      color: #2d3748;
+      margin-bottom: 15px;
+      font-size: 1.5rem;
+    }
+
+    .empty-state p {
+      font-size: 1.1rem;
+    }
+
+    /* Responsive design */
+    @media (max-width: 1200px) {
+      .dashboard-container {
+        padding: 40px 60px;
+      }
+      
+      .nav-content {
+        padding: 20px 60px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .dashboard-container {
+        padding: 30px 40px;
+      }
+      
+      .nav-content {
+        padding: 15px 40px;
+      }
+      
+      .dashboard-header h1 {
+        font-size: 2.8rem;
+      }
+      
+      .search-filter-section {
+        padding: 40px 30px;
+      }
+      
+      .search-filter-controls {
+        grid-template-columns: 1fr;
+        gap: 25px;
+      }
+      
+      .books-grid {
+        grid-template-columns: 1fr;
+        gap: 30px;
+        padding: 0;
+      }
+      
+      .book-card {
+        padding: 30px;
+      }
+      
+      .nav-menu {
+        gap: 15px;
+      }
+      
+      .nav-user {
+        display: none;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .dashboard-container {
+        padding: 20px 20px;
+      }
+      
+      .nav-content {
+        padding: 15px 20px;
+      }
+      
+      .search-filter-section {
+        padding: 30px 20px;
+      }
+      
+      .book-card {
+        padding: 25px;
+      }
+      
+      .dashboard-header h1 {
+        font-size: 2.2rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Navigation Bar -->
+    <nav class="navbar" v-if="isAuthenticated">
+      <div class="nav-content">
+        <div class="nav-brand">
+          <h3>📚 Reading Library</h3>
+        </div>
+        <div class="nav-menu">
+          <span class="nav-user">Welcome, {{ user?.first_name }}</span>
+          <button @click="handleLogout" class="logout-btn">Logout</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Show authentication page if not logged in -->
+      <div v-if="!isAuthenticated && !loading" class="auth-page">
+        <div class="auth-container">
+          <div class="auth-card">
+            <div class="auth-header">
+              <h2>📚 Library</h2>
+              <p>Sign in to access your dashboard</p>
+            </div>
+
+            <form @submit.prevent="handleLogin" class="auth-form">
+              <div class="form-group">
+                <label for="username">Username</label>
+                <input
+                  type="text"
+                  id="username"
+                  v-model="loginForm.username"
+                  :disabled="loginLoading"
+                  required
+                  placeholder="Enter your username"
+                />
+              </div>
+
+              <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                  type="password"
+                  id="password"
+                  v-model="loginForm.password"
+                  :disabled="loginLoading"
+                  required
+                  placeholder="Enter your password"
+                />
+              </div>
+
+              <div v-if="loginError" class="error-message">
+                {{ loginError }}
+              </div>
+
+              <button type="submit" class="auth-btn" :disabled="loginLoading">
+                {{ loginLoading ? 'Signing in...' : 'Sign In' }}
+              </button>
+            </form>
+
+            <div class="auth-footer">
+              <p>Need an account? Contact your administrator.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Show dashboard if logged in -->
+      <div v-if="isAuthenticated && !loading" class="dashboard-container">
+        <!-- Header Section -->
+        <header class="dashboard-header">
+          <h1>📚 Library</h1>
+          <p>Search and read books uploaded by your teacher</p>
+        </header>
+
+        <!-- Search and Filter Section -->
+        <section class="search-filter-section">
+          <div class="search-filter-header">
+            <h2>Search for a book</h2>
+          </div>
+          
+          <div class="search-filter-controls">
+            <div class="search-group">
+              <label for="search">Search Books</label>
+              <input
+                id="search"
+                type="text"
+                v-model="searchQuery"
+                class="search-input"
+                placeholder="Search by title or description..."
+                @input="handleSearch"
+              />
+            </div>
+            
+            <div class="filter-group">
+              <label for="gradeFilter">Filter by Grade</label>
+              <select
+                id="gradeFilter"
+                v-model="selectedGrade"
+                class="filter-select"
+                @change="handleFilter"
+              >
+                <option value="">All Grades</option>
+                <option v-for="grade in availableGrades" :key="grade.code" :value="grade.code">
+                  {{ grade.name }}
+                </option>
+              </select>
+            </div>
+            
+            <button @click="clearFilters" class="clear-filters-btn">
+              Clear Filters
+            </button>
+          </div>
+        </section>
+
+        <!-- Loading State -->
+        <div v-if="dashboardLoading" class="loading">
+          <div class="loading-spinner"></div>
+          <p>Loading your books...</p>
+        </div>
+
+        <!-- Error State -->
+        <div v-if="dashboardError" class="error">
+          <p>{{ dashboardError }}</p>
+          <button @click="fetchDashboardData" class="retry-btn">Try Again</button>
+        </div>
+
+        <!-- Books Section -->
+        <main v-if="!dashboardLoading && !dashboardError">
+          <!-- Results Section -->
+          <section class="results-section">
+            <div class="results-header">
+              <div class="results-count">
+                <strong>{{ filteredBooks.length }}</strong> 
+                {{ filteredBooks.length === 1 ? 'book' : 'books' }} found
+                <span v-if="searchQuery || selectedGrade">
+                  {{ searchQuery ? `for "${searchQuery}"` : '' }}
+                  {{ selectedGrade ? `in ${getGradeName(selectedGrade)}` : '' }}
+                </span>
+              </div>
+            </div>
+            
+            <!-- Books Grid -->
+            <div class="books-grid" v-if="filteredBooks.length > 0">
+              <div 
+                v-for="book in filteredBooks" 
+                :key="book.id"
+                class="book-card"
+                @click="openBook(book)"
+              >
+                <div class="book-info">
+                  <span class="book-grade">{{ getGradeName(book.grade) }}</span>
+                  <h4>{{ book.title }}</h4>
+                  <p class="book-description" v-if="book.description">
+                    {{ truncateText(book.description, 150) }}
+                  </p>
+                  <div class="book-meta">
+                    <span class="page-count">
+                      📄 {{ book.page_count || 'N/A' }} pages
+                    </span>
+                    <span class="audio-count" v-if="book.audios && book.audios.length > 0">
+                      🔊 {{ book.audios.length }} audio files
+                    </span>
+                    <span class="created-date">
+                      📅 {{ formatDate(book.created_at) }}
+                    </span>
+                  </div>
+                </div>
+                <div class="book-actions">
+                  <button class="open-btn">Open Book</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Empty State -->
+            <div v-else class="empty-state">
+              <h3>{{ searchQuery || selectedGrade ? 'No books found' : 'No books available' }}</h3>
+              <p v-if="searchQuery || selectedGrade">
+                Try adjusting your search or filter criteria.
+              </p>
+              <p v-else>
+                New books will appear here when they're added to the library.
+              </p>
+            </div>
+          </section>
+        </main>
+      </div>
+      
+      <!-- Loading state -->
+      <div v-if="loading" class="loading-screen">
+        <div class="loading-spinner"></div>
+        <p>Loading...</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const { createApp } = Vue;
+
+    // Authentication Service
+    const AuthService = {
+      baseURL: 'http://127.0.0.1:8000/api/auth',
+      
+      getToken() {
+        return localStorage.getItem('authToken');
+      },
+      
+      setToken(token) {
+        localStorage.setItem('authToken', token);
+      },
+      
+      removeToken() {
+        localStorage.removeItem('authToken');
+        localStorage.removeItem('user');
+      },
+      
+      getUser() {
+        const userStr = localStorage.getItem('user');
+        return userStr ? JSON.parse(userStr) : null;
+      },
+      
+      setUser(user) {
+        localStorage.setItem('user', JSON.stringify(user));
+      },
+      
+      isAuthenticated() {
+        return !!this.getToken();
+      },
+      
+      async login(username, password) {
+        try {
+          const response = await fetch(`${this.baseURL}/login/`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ username, password })
+          });
+
+          const data = await response.json();
+
+          if (response.ok) {
+            this.setToken(data.token);
+            this.setUser(data.user);
+            return { success: true, data };
+          } else {
+            return { success: false, error: data.error };
+          }
+        } catch (error) {
+          return { success: false, error: 'Network error occurred' };
+        }
+      },
+      
+      async logout() {
+        const token = this.getToken();
+        
+        if (token) {
+          try {
+            await fetch(`${this.baseURL}/logout/`, {
+              method: 'POST',
+              headers: {
+                'Authorization': `Token ${token}`,
+                'Content-Type': 'application/json'
+              }
+            });
+          } catch (error) {
+            console.error('Logout request failed:', error);
+          }
+        }
+
+        this.removeToken();
+      },
+      
+      async getProfile() {
+        const token = this.getToken();
+        
+        if (!token) {
+          throw new Error('No auth token');
+        }
+
+        const response = await fetch(`${this.baseURL}/profile/`, {
+          headers: {
+            'Authorization': `Token ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          this.setUser(data.user);
+          return data.user;
+        } else {
+          throw new Error('Failed to fetch profile');
+        }
+      }
+    };
+
+    createApp({
+      data() {
+        return {
+          user: null,
+          loading: true,
+          
+          // Login form
+          loginForm: {
+            username: '',
+            password: ''
+          },
+          loginLoading: false,
+          loginError: null,
+          
+          // Dashboard data
+          allBooks: [],
+          dashboardLoading: false,
+          dashboardError: null,
+          
+          // Search and filter
+          searchQuery: '',
+          selectedGrade: '',
+          availableGrades: [
+            { code: 'G1', name: 'Grade 1' },
+            { code: 'G2', name: 'Grade 2' },
+            { code: 'G3', name: 'Grade 3' },
+            { code: 'G4', name: 'Grade 4' },
+            { code: 'G5', name: 'Grade 5' },
+            { code: 'G6', name: 'Grade 6' },
+            { code: 'other', name: 'Other' }
+          ]
+        };
+      },
+      
+      computed: {
+        isAuthenticated() {
+          return AuthService.isAuthenticated() && this.user;
+        },
+        
+        filteredBooks() {
+          let filtered = [...this.allBooks];
+          
+          // Filter by search query
+          if (this.searchQuery.trim()) {
+            const query = this.searchQuery.toLowerCase().trim();
+            filtered = filtered.filter(book => 
+              book.title.toLowerCase().includes(query) ||
+              (book.description && book.description.toLowerCase().includes(query))
+            );
+          }
+          
+          // Filter by grade
+          if (this.selectedGrade) {
+            filtered = filtered.filter(book => book.grade === this.selectedGrade);
+          }
+          
+          // Sort by creation date (newest first)
+          filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+          
+          return filtered;
+        }
+      },
+      
+      async created() {
+        await this.checkAuthStatus();
+      },
+      
+      methods: {
+        async checkAuthStatus() {
+          this.loading = true;
+          
+          if (AuthService.isAuthenticated()) {
+            try {
+              this.user = await AuthService.getProfile();
+              await this.fetchDashboardData();
+            } catch (error) {
+              console.error('Auth check failed:', error);
+              AuthService.removeToken();
+              this.user = null;
+            }
+          } else {
+            this.user = AuthService.getUser();
+          }
+          
+          this.loading = false;
+        },
+        
+        async handleLogin() {
+          this.loginLoading = true;
+          this.loginError = null;
+
+          try {
+            const result = await AuthService.login(this.loginForm.username, this.loginForm.password);
+            
+            if (result.success) {
+              this.user = result.data.user;
+              await this.fetchDashboardData();
+            } else {
+              this.loginError = result.error;
+            }
+          } catch (err) {
+            this.loginError = 'Login failed. Please try again.';
+            console.error('Login error:', err);
+          } finally {
+            this.loginLoading = false;
+          }
+        },
+        
+        async handleLogout() {
+          try {
+            await AuthService.logout();
+            this.user = null;
+            this.allBooks = [];
+            this.clearFilters();
+          } catch (error) {
+            console.error('Logout error:', error);
+            AuthService.removeToken();
+            this.user = null;
+          }
+        },
+        
+        async fetchDashboardData() {
+          this.dashboardLoading = true;
+          this.dashboardError = null;
+          
+          try {
+            const response = await fetch('http://127.0.0.1:8000/api/dashboard/', {
+              method: 'GET',
+              headers: {
+                'Authorization': `Token ${AuthService.getToken()}`,
+                'Content-Type': 'application/json'
+              }
+            });
+            
+            if (!response.ok) {
+              throw new Error('Failed to fetch dashboard data');
+            }
+            
+            const data = await response.json();
+            
+            this.user = data.user;
+            
+            // Flatten books from all grades into a single array
+            this.allBooks = [];
+            if (data.books_by_grade) {
+              Object.values(data.books_by_grade).forEach(gradeData => {
+                if (gradeData.books && Array.isArray(gradeData.books)) {
+                  this.allBooks.push(...gradeData.books);
+                }
+              });
+            }
+            
+          } catch (err) {
+            this.dashboardError = err.message || 'Something went wrong';
+            console.error('Dashboard fetch error:', err);
+          } finally {
+            this.dashboardLoading = false;
+          }
+        },
+        
+            openBook(book) {
+        const bookUrl = `page.html?bookId=${book.id}`;
+        window.location.href = bookUrl;
+        },
+        
+        handleSearch() {
+          // Search is reactive through computed property
+        },
+        
+        handleFilter() {
+          // Filter is reactive through computed property  
+        },
+        
+        clearFilters() {
+          this.searchQuery = '';
+          this.selectedGrade = '';
+        },
+        
+        getGradeName(gradeCode) {
+          const grade = this.availableGrades.find(g => g.code === gradeCode);
+          return grade ? grade.name : gradeCode;
+        },
+        
+        truncateText(text, maxLength) {
+          if (!text) return '';
+          if (text.length <= maxLength) return text;
+          return text.substring(0, maxLength) + '...';
+        },
+        
+        formatDate(dateString) {
+          if (!dateString) return 'N/A';
+          try {
+            const date = new Date(dateString);
+            return date.toLocaleDateString();
+          } catch (error) {
+            return 'N/A';
+          }
+        }
+      }
+    }).mount('#app');
+  </script>
+</body>
+</html>

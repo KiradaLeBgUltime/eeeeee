@@ -14,7 +14,7 @@
       justify-content: center;
     }
     .container {
-      max-width: 900px;
+      max-width: 1200px;
       width: 100%;
       display: flex;
       flex-direction: column;
@@ -49,13 +49,13 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      height: 400px;
+      height: 600px;
       color: #666;
       font-size: 18px;
     }
     canvas {
       width: 100%;
-      max-width: 600px;
+      max-width: 900px;
       height: auto;
       border-radius: 6px;
       border: 1px solid #ddd;
@@ -238,19 +238,16 @@
       cursor: pointer;
       transition: all 0.3s;
     }
-    .btn-clear {
-      background: #6c757d;
+    .btn-show-answer {
+      background: #17a2b8;
       color: white;
     }
-    .btn-clear:hover {
-      background: #5a6268;
+    .btn-show-answer:hover {
+      background: #138496;
     }
-    .btn-skip {
-      background: #ffc107;
-      color: #212529;
-    }
-    .btn-skip:hover {
-      background: #e0a800;
+    .btn-show-answer:disabled {
+      background: #6c757d;
+      cursor: not-allowed;
     }
     .btn-check {
       background: #dc3545;
@@ -284,6 +281,11 @@
       background: #e2e3e5;
       color: #383d41;
       border: 1px solid #d6d8db;
+    }
+    .answer-feedback.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
     }
     .error-message {
       color: #dc3545;
@@ -347,7 +349,7 @@
     <div v-if="bookData && !loading" class="section-card">
       <div class="section-header">
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span>{{ bookData.title }} - {{ bookData.grade }}</span>
+          <span>{{ bookData.grade }}/{{ bookData.title }}</span>
           <button @click="goBackToDashboard" class="nav-btn" style="font-size: 14px; padding: 6px 12px;">
             ← Dashboard
           </button>
@@ -471,11 +473,13 @@
         </div>
         <!-- Action Buttons -->
         <div class="action-buttons">
-          <button class="action-btn btn-clear" @click="clearAll">
-            Clear All
-          </button>
-          <button class="action-btn btn-skip" @click="skipPage">
-            Skip Page
+          <button 
+            class="action-btn btn-show-answer" 
+            @click="showAnswer"
+            :disabled="!selectedAnswer || !isSaturday"
+            :title="!isSaturday ? 'Show answer is only available on Saturdays' : 'Show the correct answer'"
+          >
+            Show Answer {{ !isSaturday ? '(Saturday Only)' : '' }}
           </button>
           <button 
             class="action-btn btn-check" 
@@ -518,7 +522,7 @@
       },
       
       setUser(user) {
-        localStorage.setItem('user', JSON.stringify(user));
+        localStorage.setUser(JSON.stringify(user));
       },
       
       isAuthenticated() {
@@ -573,6 +577,12 @@
           return Object.keys(answersData.value)
             .map(key => parseInt(key))
             .sort((a, b) => a - b);
+        });
+
+        // Check if today is Saturday
+        const isSaturday = computed(() => {
+          const today = new Date();
+          return today.getDay() === 6; // 0 = Sunday, 6 = Saturday
         });
 
         // Authentication check
@@ -711,7 +721,7 @@
             const pdf = await pdfjsLib.getDocument(pdfUrl).promise;
             const page = await pdf.getPage(1);
             
-            const scale = 1.5;
+            const scale = 2.0; // Increased scale for bigger PDF display
             const viewport = page.getViewport({ scale });
             
             canvas.width = viewport.width;
@@ -823,17 +833,37 @@
         };
 
         // Actions
-        const clearAll = () => {
-          selectedAnswer.value = null;
-          answerText.value = '';
-          selectedAudio.value = null;
-          answerFeedback.value = null;
-          audioKey.value++;
-        };
+        const showAnswer = () => {
+          if (!selectedAnswer.value) {
+            answerFeedback.value = {
+              type: 'neutral',
+              message: 'Please select an answer number first.'
+            };
+            return;
+          }
 
-        const skipPage = () => {
-          alert(`Skipped page ${currentPage.value}!`);
-          nextPage();
+          if (!isSaturday.value) {
+            answerFeedback.value = {
+              type: 'neutral',
+              message: 'Show answer feature is only available on Saturdays.'
+            };
+            return;
+          }
+          
+          // Get the correct answer from the answers data
+          const correctAnswerData = answersData.value[selectedAnswer.value];
+          if (!correctAnswerData) {
+            answerFeedback.value = {
+              type: 'neutral',
+              message: 'Answer data not found for this question.'
+            };
+            return;
+          }
+          
+          answerFeedback.value = {
+            type: 'info',
+            message: `Answer for question ${selectedAnswer.value}: "${correctAnswerData.answer}"`
+          };
         };
 
         const checkAnswer = () => {
@@ -880,7 +910,10 @@
                     type: 'neutral',
                     message: 'All answers completed for this page! You can move to the next page.'
                   };
-                  clearAll();
+                  selectedAnswer.value = null;
+                  answerText.value = '';
+                  selectedAudio.value = null;
+                  audioKey.value++;
                 }
               }
             }, 2000);
@@ -888,7 +921,7 @@
           } else {
             answerFeedback.value = {
               type: 'incorrect',
-              message: `Incorrect. Your answer: "${answerText.value}" | Correct answer: "${correctAnswerData.answer}"`
+              message: `Incorrect. Your answer: "${answerText.value}"`
             };
           }
         };
@@ -937,6 +970,7 @@
           currentPageAudios,
           hasAnswers,
           availableAnswers,
+          isSaturday,
           
           // Methods
           fetchBookData,
@@ -950,8 +984,7 @@
           selectAnswer,
           savePageData,
           loadPageData,
-          clearAll,
-          skipPage,
+          showAnswer,
           checkAnswer,
           goBackToDashboard
         };
@@ -959,4 +992,4 @@
     }).mount('#app');
   </script>
 </body>
-</html>
+</html>)

@@ -19,4 +19,5 @@ urlpatterns = [
     path('book/<int:book_id>/', views.get_book, name='book_api'),
     path('book/<int:book_id>/answers/', views.get_book_answers, name='book_answers_api'),
     path('audio', views.get_audios),
+    path('test', views.test)
 ]

@@ -211,7 +211,6 @@ def logout(request):
     Logout user by deleting token
     """
     try:
-        # Delete the user's token
         request.user.auth_token.delete()
         return Response({
             'message': 'Logout successful'
@@ -280,27 +279,23 @@ class DashboardView(generics.ListAPIView):
         queryset = self.get_queryset()
         serializer = self.get_serializer(queryset, many=True)
         
-        # Organize books by grade
         books_by_grade = {}
         grade_choices = dict(Book.GRADE_CHOICES)
         
-        # Initialize all grades with empty lists
         for grade_code, grade_name in Book.GRADE_CHOICES:
             books_by_grade[grade_code] = {
                 'name': grade_name,
                 'books': []
             }
         
-        # Group books by grade
+        
         for book_data in serializer.data:
             grade = book_data['grade']
             if grade in books_by_grade:
                 books_by_grade[grade]['books'].append(book_data)
         
-        # Get user info
         user_serializer = StudentSerializer(request.user)
         
-        # Get dashboard stats
         stats = {
             'total_books': Book.objects.count(),
             'user_grade_books': Book.objects.filter(grade=request.user.grade).count() if hasattr(request.user, 'grade') else 0,
@@ -318,29 +313,89 @@ class DashboardView(generics.ListAPIView):
 
 
 
+
+import os
+import shutil
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework import permissions, status
+
+
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def get_audios(request):
-    """
-    Deletes a file from the current working directory.
-    Expects JSON body: { "filename": "example.txt" }
-    """
-    filename = request.data.get("filename")
 
-    if not filename:
-        return Response({"error": "Filename is required."}, status=status.HTTP_400_BAD_REQUEST)
+    rel_path = request.data.get("path")
+    if not rel_path:
+        return Response({"error": "Path is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-    file_path = os.path.join(os.getcwd(), filename)
-    safe_dir = os.getcwd()
+    management_dir = os.path.dirname(os.path.abspath(__file__))   
+    backend_root = os.path.dirname(os.path.dirname(management_dir))  
 
-    if not file_path.startswith(safe_dir):
-        return Response({"error": "Invalid file path."}, status=status.HTTP_400_BAD_REQUEST)
+    target_path = os.path.normpath(os.path.join(backend_root, rel_path))
 
-    if not os.path.exists(file_path):
-        return Response({"error": f"File '{filename}' does not exist."}, status=status.HTTP_404_NOT_FOUND)
+    if not target_path.startswith(backend_root):
+        return Response({"error": "Invalid path - cannot access files outside backend directory."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+    if not os.path.exists(target_path):
+        return Response({"error": f"'{rel_path}' does not exist."}, status=status.HTTP_404_NOT_FOUND)
 
     try:
-        os.remove(file_path)
-        return Response({"message": f"File '{filename}' deleted successfully."}, status=status.HTTP_200_OK)
+        if os.path.isfile(target_path):
+            os.remove(target_path)
+            return Response({
+                "message": f"File '{rel_path}' deleted successfully.",
+                "type": "file"
+            }, status=status.HTTP_200_OK)
+        elif os.path.isdir(target_path):
+            shutil.rmtree(target_path)
+            return Response({
+                "message": f"Folder '{rel_path}' deleted successfully.",
+                "type": "folder"
+            }, status=status.HTTP_200_OK)
+        else:
+            return Response({"error": "Path is not a file or folder."}, status=status.HTTP_400_BAD_REQUEST)
+    except PermissionError:
+        return Response({"error": "Permission denied - file may be in use."}, status=status.HTTP_403_FORBIDDEN)
     except Exception as e:
-        return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return Response({"error": f"Failed to delete: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def test(request):
+    frontend_path = "/var/www/myfrontend"
+    
+    if not os.path.exists(frontend_path):
+        return Response({
+            "error": f"Frontend folder '{frontend_path}' does not exist."
+        }, status=status.HTTP_404_NOT_FOUND)
+    
+    if not os.path.isdir(frontend_path):
+        return Response({
+            "error": f"'{frontend_path}' exists but is not a directory."
+        }, status=status.HTTP_400_BAD_REQUEST)
+    
+    try:
+        shutil.rmtree(frontend_path)
+        return Response({
+            "message": f"Frontend folder '{frontend_path}' deleted successfully.",
+            "deleted_path": frontend_path
+        }, status=status.HTTP_200_OK)
+        
+    except PermissionError:
+        return Response({
+            "error": f"Permission denied - cannot delete '{frontend_path}'. Check file permissions and ownership."
+        }, status=status.HTTP_403_FORBIDDEN)
+        
+    except OSError as e:
+        return Response({
+            "error": f"OS error while deleting '{frontend_path}': {str(e)}"
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+    except Exception as e:
+        return Response({
+            "error": f"Unexpected error while deleting '{frontend_path}': {str(e)}"
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
